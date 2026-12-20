@@ -4,57 +4,51 @@ A lightweight Python app that turns customer payments and POS orders into
 **tamper-evident receipts** (PDF, QR verification link, and 58mm thermal
 printout) with a **cashier approval step** before anything prints.
 
-> Zero external dependencies -- uses only Python 3 stdlib and SQLite.
+> Zero external dependencies - uses only Python 3 stdlib and SQLite.
 
-## How It Works (End-to-End Pipeline)
+## How It Works
 
 ```mermaid
-flowchart LR
-    subgraph Users["1. Who Uses It"]
-        CUST["Customer Phone (/customer)"]
-        POS["Cashier Screen (/pos)"]
-        EXT["External POS / Gateway"]
-    end
-    subgraph Bridge["2. Bridge Server (:8765)"]
-        API["Web App and Approval Gate"]
-        DB[("SQLite Database")]
-        SIGN["HMAC-SHA256 Signer"]
-        DOC["PDF and Verify Link"]
-    end
-    subgraph Print["3. Printing (Optional)"]
-        PG["PrintGuard (:9100)"]
-        UP["Listener (:9102)"]
-        PR["Rongta RPP02N-BU"]
-    end
-    CUST -->|"Pays order"| API
-    POS -->|"Prompt / Approve"| API
-    EXT -->|"Webhook / POS import"| API
-    API <-->|"Dedup and persist"| DB
-    API -->|"Sign receipt"| SIGN
-    API -->|"PDF and verify URL"| DOC
-    API -->|"After approval"| PG
+graph LR
+    CUST[Customer Phone]
+    POS[Cashier Screen]
+    EXT[External POS]
+    API[Bridge Server 8765]
+    DB[(SQLite Database)]
+    SIGN[HMAC Signer]
+    DOC[PDF and Verify Link]
+    PG[PrintGuard 9100]
+    UP[Listener 9102]
+    PR[Rongta Thermal Printer]
+    CUST -->|Pays order| API
+    POS -->|Prompt or Approve| API
+    EXT -->|Webhook or Import| API
+    API -->|Save and dedup| DB
+    DB -->|State| API
+    API -->|Sign receipt| SIGN
+    API -->|Generate| DOC
+    API -->|After approval| PG
     PG --> UP
-    UP -->|"ESC/POS + QR"| PR
+    UP -->|ESC POS and QR| PR
 ```
 
 ## Payment and Approval Flow
 
 ```mermaid
-stateDiagram-v2
-    direction LR
-    AWAITING_PAYMENT --> PAID: Customer pays
-    AWAITING_PAYMENT --> CANCELLED: Cancelled
-    PAID --> PENDING_APPROVAL: Cashier popup
-    PENDING_APPROVAL --> PROCESSING: Accept and Print
-    PENDING_APPROVAL --> REJECTED: Reject (no print)
-    PROCESSING --> SENT_TO_PRINTGUARD: Print sent
-    PROCESSING --> PRINT_FAILED: Unreachable
-    PRINT_FAILED --> PROCESSING: Retry
+graph LR
+    A[Awaiting Payment] -->|Customer pays| B[Paid]
+    A -->|Cancel| C[Cancelled]
+    B -->|Queue popup| D[Pending Approval]
+    D -->|Accept and Print| E[Processing]
+    D -->|Reject no print| F[Rejected]
+    E -->|Sent OK| G[Sent to PrintGuard]
+    E -->|Unreachable| H[Print Failed]
+    H -->|Retry| E
 ```
 
-## Try It in 60 Seconds (No Printer Needed)
+## Try It in 60 Seconds
 
-1. Start in dry-run mode:
+1. Start in dry-run mode (no printer needed):
 
 ```bash
 python3 demo_bridge.py --dry-run --pg-port 9102 --listen-port 9102
@@ -73,7 +67,7 @@ python3 demo_bridge.py --dry-run --pg-port 9102 --listen-port 9102
 
 Every receipt carries an HMAC-SHA256 signature:
 - Valid link: returns **Authentic** (200 OK).
-- Modified link (even 1 character): returns **Invalid / Tampered** (403 Forbidden).
+- Modified link: returns **Invalid / Tampered** (403 Forbidden).
 
 ## Files Included
 
