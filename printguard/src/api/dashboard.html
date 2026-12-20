@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PrintGuard — Institutional Print Gateway</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; letter-spacing: 0.02em; }
+    header .sub { color: var(--muted); font-size: 0.85rem; }
+    main { max-width: 1440px; margin: 0 auto; padding: 20px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .kpi .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 12px 0; font-size: 1rem; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+    }
+    .filters, .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    input, select, button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+    button {
+      cursor: pointer;
+      background: #0284c7;
+      border-color: #0284c7;
+      font-weight: 600;
+    }
+    button:hover { background: #0369a1; }
+    button.secondary { background: var(--panel-2); border-color: var(--border); }
+    button.secondary:hover { background: #334155; }
+    button.warn { background: #b45309; border-color: #b45309; }
+    button.danger { background: #b91c1c; border-color: #b91c1c; }
+    button.sm { padding: 3px 8px; font-size: 0.76rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .b-delivered, .b-stamped { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-held, .b-pending, .b-releasing { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .b-blocked, .b-failed, .b-cancelled { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .b-neutral { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 4px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      max-width: 720px; width: 100%; max-height: 85vh; overflow: auto; padding: 18px;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    pre {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px;
+      padding: 10px; overflow-x: auto; font-size: 0.78rem;
+    }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #0f766e; color: #fff;
+      padding: 10px 14px; border-radius: 6px; display: none; font-size: 0.85rem; z-index: 200;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PrintGuard Institutional Print Gateway</h1>
+      <div class="sub" id="statusLine">Loading gateway status...</div>
+    </div>
+    <div class="filters" style="margin:0;">
+      <label style="font-size:0.84rem;color:var(--muted);">
+        <input type="checkbox" id="autoRefresh" checked /> Auto-refresh (5s)
+      </label>
+      <button type="button" class="secondary" data-action="refresh-all">Refresh Now</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="kpi"><div class="label">Total Jobs</div><div class="val" id="kpiTotal">-</div></div>
+      <div class="kpi"><div class="label">QR Stamped</div><div class="val" id="kpiStamped" style="color:var(--accent);">-</div></div>
+      <div class="kpi"><div class="label">Delivered</div><div class="val" id="kpiDelivered" style="color:var(--ok);">-</div></div>
+      <div class="kpi"><div class="label">Held (Quarantine)</div><div class="val" id="kpiHeld" style="color:var(--warn);">-</div></div>
+      <div class="kpi"><div class="label">Blocked / Failed</div><div class="val" id="kpiBlockedFailed" style="color:var(--err);">-</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Print Job Audit Ledger</h2>
+      <div class="filters">
+        <input id="fNodeIp" placeholder="Filter Node IP" />
+        <input id="fUser" placeholder="Filter User" />
+        <input id="fQueue" placeholder="Filter Queue" />
+        <select id="fStatus">
+          <option value="">All Statuses</option>
+          <option value="delivered">Delivered</option>
+          <option value="held">Held</option>
+          <option value="pending">Pending</option>
+          <option value="blocked">Blocked</option>
+          <option value="failed">Failed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <button type="button" data-action="search-jobs">Search</button>
+        <button type="button" class="secondary" data-action="clear-filters">Reset</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Node / User</th>
+              <th>Queue &amp; Document</th>
+              <th>Format / Stamp</th>
+              <th>Policy &amp; Target</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="jobsBody">
+            <tr><td colspan="7" style="color:var(--muted);">Loading jobs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Live Queue Rerouting</h2>
+        <div id="queuesContainer" style="color:var(--muted);">Loading queues...</div>
+      </div>
+
+      <div class="card">
+        <h2>Dynamic Policy Rules</h2>
+        <form id="ruleForm">
+          <div class="form-row">
+            <input id="rId" placeholder="Rule ID ([A-Za-z0-9._-])" pattern="[A-Za-z0-9._-]{1,64}" maxlength="64" required style="width:150px;" />
+            <input id="rPriority" type="number" value="10" placeholder="Priority" required style="width:80px;" />
+            <input id="rQueue" placeholder="Queue (opt)" style="width:110px;" />
+            <input id="rCidr" placeholder="CIDR (opt)" style="width:130px;" />
+            <input id="rUser" placeholder="User (opt)" style="width:100px;" />
+            <select id="rFormat">
+              <option value="">Any Format</option>
+              <option value="pdf">pdf</option>
+              <option value="non-pdf">non-pdf</option>
+              <option value="postscript">postscript</option>
+              <option value="pcl">pcl</option>
+            </select>
+            <select id="rAction">
+              <option value="hold">hold</option>
+              <option value="redirect">redirect</option>
+              <option value="block">block</option>
+              <option value="forward">forward</option>
+            </select>
+            <select id="rTarget"><option value="">Target Printer (redirect)</option></select>
+            <input id="rReason" placeholder="Reason (opt)" style="flex:1;min-width:130px;" />
+            <button type="submit">Save Rule</button>
+          </div>
+        </form>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Prio</th><th>ID</th><th>Match</th><th>Action</th><th></th></tr>
+            </thead>
+            <tbody id="rulesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 style="margin:0;">Job Inspection &amp; Audit Trail</h2>
+        <button type="button" class="secondary sm" data-action="close-modal" data-modal-id="detailModal">Close</button>
+      </div>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="routeModal">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 style="margin:0;" id="routeModalTitle">Release / Redirect Job</h2>
+        <button type="button" class="secondary sm" data-action="close-modal" data-modal-id="routeModal">Close</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <input type="hidden" id="rmJobId" />
+        <input type="hidden" id="rmMode" />
+        <label>Target Printer:
+          <select id="rmPrinter" style="width:100%;margin-top:4px;"></select>
+        </label>
+        <label>Reason (optional):
+          <input id="rmReason" style="width:100%;margin-top:4px;" placeholder="Admin override reason" />
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="secondary" data-action="close-modal" data-modal-id="routeModal">Cancel</button>
+          <button type="button" data-action="execute-route">Confirm Dispatch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let cachedPrinters = {};
+    let cachedQueues = {};
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      })[c]);
+    }
+
+    function safeHttpUrl(url) {
+      if (typeof url !== 'string') return null;
+      const trimmed = url.trim();
+      if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+        return trimmed;
+      }
+      return null;
+    }
+
+    function showToast(msg, isErr) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.background = isErr ? '#b91c1c' : '#0f766e';
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    async function apiFetch(url, opts) {
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }
+
+    function badgeClass(s) {
+      if (['delivered','stamped'].includes(s)) return 'b-delivered';
+      if (['held','pending','releasing'].includes(s)) return 'b-held';
+      if (['blocked','failed','cancelled','failed_held','failed_blocked'].includes(s)) return 'b-blocked';
+      return 'b-neutral';
+    }
+
+    async function loadHealth() {
+      const data = await apiFetch('/api/health');
+      const s = data.stats;
+      document.getElementById('statusLine').textContent =
+        `Uptime ${data.uptime_secs}s · ${data.queues} queues · ${data.printers} upstream printers`;
+      document.getElementById('kpiTotal').textContent = s.total_jobs;
+      document.getElementById('kpiStamped').textContent = s.stamped_jobs;
+      document.getElementById('kpiDelivered').textContent = s.delivered_jobs;
+      document.getElementById('kpiHeld').textContent = s.held_jobs;
+      document.getElementById('kpiBlockedFailed').textContent = s.blocked_jobs + s.failed_jobs;
+    }
+
+    async function loadJobs() {
+      const params = new URLSearchParams();
+      const ip = document.getElementById('fNodeIp').value.trim();
+      const user = document.getElementById('fUser').value.trim();
+      const queue = document.getElementById('fQueue').value.trim();
+      const status = document.getElementById('fStatus').value;
+      if (ip) params.set('node_ip', ip);
+      if (user) params.set('user', user);
+      if (queue) params.set('queue', queue);
+      if (status) params.set('status', status);
+      const data = await apiFetch('/api/jobs?' + params.toString());
+      const tbody = document.getElementById('jobsBody');
+      if (!data.jobs.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No matching print jobs.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.jobs.map(j => `
+        <tr>
+          <td class="mono">${esc(j.received_at.replace('T',' ').slice(0,19))}</td>
+          <td><div class="mono">${esc(j.node_ip)}</div><div>${esc(j.user_name)}</div></td>
+          <td>
+            <div><strong>${esc(j.doc_title)}</strong></div>
+            <div style="color:var(--muted);font-size:0.78rem;">${esc(j.source_queue)} (${esc(j.source_protocol)}) · ${esc(j.page_count ?? '?')}p · ${esc(j.original_bytes)} B</div>
+          </td>
+          <td>
+            <div>${esc(j.doc_format)}</div>
+            <span class="badge ${badgeClass(j.stamp_status)}">${esc(j.stamp_status)}</span>
+          </td>
+          <td>
+            <div class="mono">${esc(j.policy_applied)}</div>
+            <div style="color:var(--muted);font-size:0.78rem;">&rarr; ${esc(j.routed_target_printer || '-')}</div>
+          </td>
+          <td><span class="badge ${badgeClass(j.delivery_status)}">${esc(j.delivery_status)}</span></td>
+          <td>
+            <div class="actions">
+              <button type="button" class="secondary sm" data-action="inspect-job" data-job-id="${esc(j.id)}">Inspect</button>
+              ${j.stamped_archive_path ? `<a href="/api/jobs/${encodeURIComponent(j.id)}/stamped" target="_blank" rel="noopener noreferrer"><button class="secondary sm" type="button">PDF</button></a>` : ''}
+              <a href="/api/jobs/${encodeURIComponent(j.id)}/original"><button class="secondary sm" type="button">Orig</button></a>
+              ${['held','failed'].includes(j.delivery_status) ? `<button type="button" class="sm" data-action="open-route" data-job-id="${esc(j.id)}" data-mode="release">Release</button>` : ''}
+              <button type="button" class="warn sm" data-action="open-route" data-job-id="${esc(j.id)}" data-mode="redirect">Redirect</button>
+              ${['held','pending'].includes(j.delivery_status) ? `<button type="button" class="danger sm" data-action="cancel-job" data-job-id="${esc(j.id)}">Cancel</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadPrinters() {
+      const data = await apiFetch('/api/printers');
+      cachedPrinters = data.printers || {};
+      cachedQueues = data.queues || {};
+      const ovMap = {};
+      (data.overrides || []).forEach(o => { ovMap[o.queue_name] = o.override_target_printer; });
+
+      const printerNames = Object.keys(cachedPrinters).sort();
+      const opts = '<option value="">Target Printer (redirect)</option>' +
+        printerNames.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      document.getElementById('rTarget').innerHTML = opts;
+
+      const qNames = Object.keys(cachedQueues).sort();
+      const container = document.getElementById('queuesContainer');
+      container.innerHTML = qNames.map(q => {
+        const cfg = cachedQueues[q];
+        const curOv = ovMap[q] || '';
+        return `
+          <div class="queue-row" data-queue-row="${esc(q)}" style="border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong>${esc(q)}</strong> <span style="color:var(--muted);">(${esc(cfg.display_name)})</span>
+                <div style="font-size:0.78rem;color:var(--muted);">Default: ${esc(cfg.default_target_printer)} ${curOv ? ' · <strong style="color:var(--warn);">Override: ' + esc(curOv) + '</strong>' : ''}</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <select class="queue-override-select">
+                  <option value="">Use Default (${esc(cfg.default_target_printer)})</option>
+                  ${printerNames.map(p => `<option value="${esc(p)}" ${curOv === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+                </select>
+                <button type="button" class="sm" data-action="save-queue-override" data-queue="${esc(q)}">Apply</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function saveQueueOverride(queue, btnEl) {
+      const row = btnEl.closest('.queue-row');
+      const sel = row ? row.querySelector('.queue-override-select') : null;
+      const val = sel && sel.value ? sel.value : null;
+      try {
+        await apiFetch(`/api/printers/${encodeURIComponent(queue)}/route`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ override_target_printer: val }),
+        });
+        showToast(val ? `Queue '${queue}' redirected to '${val}'` : `Queue '${queue}' restored to default`);
+        loadPrinters();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function loadRules() {
+      const data = await apiFetch('/api/rules');
+      const tbody = document.getElementById('rulesBody');
+      if (!data.rules.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No policy rules defined.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.rules.map(r => {
+        const matchParts = [
+          r.match_queue ? 'q=' + r.match_queue : '',
+          r.match_node_cidr ? 'cidr=' + r.match_node_cidr : '',
+          r.match_user ? 'user=' + r.match_user : '',
+          r.match_format ? 'fmt=' + r.match_format : '',
+        ].filter(Boolean).join(', ') || 'any';
+        return `
+          <tr>
+            <td>${esc(r.priority)}</td>
+            <td class="mono">${esc(r.id)} ${r.enabled ? '' : '(off)'}</td>
+            <td class="mono">${esc(matchParts)}</td>
+            <td><strong>${esc(r.action_type)}</strong> ${r.action_target ? '&rarr; ' + esc(r.action_target) : ''}</td>
+            <td><button type="button" class="danger sm" data-action="delete-rule" data-rule-id="${esc(r.id)}">Del</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function submitRule(ev) {
+      ev.preventDefault();
+      const payload = {
+        id: document.getElementById('rId').value.trim(),
+        priority: parseInt(document.getElementById('rPriority').value, 10) || 10,
+        enabled: true,
+        match_queue: document.getElementById('rQueue').value.trim() || null,
+        match_node_cidr: document.getElementById('rCidr').value.trim() || null,
+        match_user: document.getElementById('rUser').value.trim() || null,
+        match_format: document.getElementById('rFormat').value || null,
+        action_type: document.getElementById('rAction').value,
+        action_target: document.getElementById('rTarget').value || null,
+        action_reason: document.getElementById('rReason').value.trim() || null,
+      };
+      try {
+        await apiFetch('/api/rules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        showToast(`Rule '${payload.id}' saved`);
+        document.getElementById('ruleForm').reset();
+        loadRules();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function deleteRule(id) {
+      try {
+        await apiFetch(`/api/rules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        showToast(`Rule '${id}' deleted`);
+        loadRules();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function inspectJob(id) {
+      try {
+        const data = await apiFetch(`/api/jobs/${encodeURIComponent(id)}`);
+        const j = data.job;
+        const evHtml = data.events.map(e =>
+          `<tr><td class="mono">${esc(e.event_time)}</td><td><strong>${esc(e.event_type)}</strong></td><td class="mono">${esc(e.actor)}</td><td class="mono">${esc(e.details_json || '')}</td></tr>`
+        ).join('');
+        const safeUrl = safeHttpUrl(j.qr_payload);
+        const qrHtml = safeUrl
+          ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">${esc(safeUrl)}</a>`
+          : `<span>${esc(j.qr_payload || '-')}</span>`;
+        document.getElementById('detailContent').innerHTML = `
+          <div style="margin-bottom:10px;">
+            <div><strong>Job ID:</strong> <span class="mono">${esc(j.id)}</span> (IPP #${esc(j.ipp_job_id)})</div>
+            <div><strong>QR Verify URL:</strong> ${qrHtml}</div>
+            <div><strong>Original SHA-256:</strong> <span class="mono">${esc(j.original_sha256)}</span></div>
+            <div><strong>Stamped SHA-256:</strong> <span class="mono">${esc(j.stamped_sha256 || '-')}</span></div>
+            ${j.stamp_error ? `<div style="color:var(--err);"><strong>Stamp Error:</strong> ${esc(j.stamp_error)}</div>` : ''}
+            ${j.delivery_error ? `<div style="color:var(--err);"><strong>Delivery Error:</strong> ${esc(j.delivery_error)}</div>` : ''}
+          </div>
+          <h3>Event Timeline</h3>
+          <table><thead><tr><th>Time</th><th>Event</th><th>Actor</th><th>Details</th></tr></thead><tbody>${evHtml}</tbody></table>
+        `;
+        document.getElementById('detailModal').classList.add('open');
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    function openRouteModal(jobId, mode) {
+      document.getElementById('rmJobId').value = jobId;
+      document.getElementById('rmMode').value = mode;
+      document.getElementById('routeModalTitle').textContent =
+        mode === 'release' ? 'Release Job to Printer' : 'Redirect Job to Printer';
+      const pNames = Object.keys(cachedPrinters).sort();
+      document.getElementById('rmPrinter').innerHTML =
+        pNames.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      document.getElementById('rmReason').value = '';
+      document.getElementById('routeModal').classList.add('open');
+    }
+
+    async function executeRouteAction() {
+      const id = document.getElementById('rmJobId').value;
+      const mode = document.getElementById('rmMode').value;
+      const target_printer = document.getElementById('rmPrinter').value;
+      const reason = document.getElementById('rmReason').value.trim() || null;
+      try {
+        await apiFetch(`/api/jobs/${encodeURIComponent(id)}/${encodeURIComponent(mode)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target_printer, reason }),
+        });
+        closeModal('routeModal');
+        showToast(`Job ${mode}d to ${target_printer}`);
+        refreshAll();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function cancelJob(id) {
+      try {
+        await apiFetch(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+        showToast('Job cancelled');
+        refreshAll();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+    }
+
+    function clearFilters() {
+      ['fNodeIp','fUser','fQueue','fStatus'].forEach(id => document.getElementById(id).value = '');
+      loadJobs();
+    }
+
+    async function refreshAll() {
+      try {
+        await Promise.all([loadHealth(), loadJobs(), loadPrinters(), loadRules()]);
+      } catch (e) {
+        document.getElementById('statusLine').textContent = 'Error: ' + e.message;
+      }
+    }
+
+    // Delegated click handler — zero inline onclick attributes anywhere in the DOM
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'refresh-all') {
+        refreshAll();
+      } else if (action === 'search-jobs') {
+        loadJobs();
+      } else if (action === 'clear-filters') {
+        clearFilters();
+      } else if (action === 'inspect-job') {
+        inspectJob(btn.dataset.jobId || '');
+      } else if (action === 'open-route') {
+        openRouteModal(btn.dataset.jobId || '', btn.dataset.mode || 'redirect');
+      } else if (action === 'cancel-job') {
+        cancelJob(btn.dataset.jobId || '');
+      } else if (action === 'save-queue-override') {
+        saveQueueOverride(btn.dataset.queue || '', btn);
+      } else if (action === 'delete-rule') {
+        deleteRule(btn.dataset.ruleId || '');
+      } else if (action === 'close-modal') {
+        closeModal(btn.dataset.modalId || '');
+      } else if (action === 'execute-route') {
+        executeRouteAction();
+      }
+    });
+
+    document.getElementById('ruleForm').addEventListener('submit', submitRule);
+
+    refreshAll();
+    setInterval(() => {
+      if (document.getElementById('autoRefresh').checked) {
+        loadHealth().catch(() => {});
+        loadJobs().catch(() => {});
+      }
+    }, 5000);
+  </script>
+</body>
+</html>

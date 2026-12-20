@@ -1,0 +1,41 @@
+[package]
+name = "printguard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Institutional pure-Rust print-management proxy with IPP/RAW interception, vector PDF QR stamping, policy rerouting, and cryptographic audit ledger"
+
+[features]
+default = []
+# Opt-in mDNS/DNS-SD (_ipp._tcp.local.) advertisement; disabled by default
+# so laptop builds stay fast and sandboxed tests never bind multicast UDP.
+mdns = ["dep:mdns-sd"]
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+# Disable lopdf default features (`rayon`, `chrono-clock`) for lean 2-core builds
+lopdf = { version = "0.47", default-features = false }
+mdns-sd = { version = "0.11", optional = true }
+# Disable qrcode default features (`image`, `svg`) — we only need the boolean module matrix
+qrcode = { version = "0.15", default-features = false }
+# Host lacks system libsqlite3; bundled compiles sqlite3.c once cleanly via gcc
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+subtle = "2.6"
+thiserror = "2.0"
+tokio = { version = "1.44", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1.16", features = ["v4"] }
+
+[dev-dependencies]
+# Pure-Rust QR decoder using PreparedImage::prepare_from_greyscale — zero `image` crate needed
+rqrr = "0.10"
+tempfile = "3.19"
+tower = { version = "0.5", features = ["util"] }
