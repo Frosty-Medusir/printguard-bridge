@@ -1,0 +1,127 @@
+# PrintGuard Institutional Print Gateway — Example Configuration
+#
+# Production Secrets:
+#   Prefer setting PRINTGUARD_ADMIN_TOKEN and PRINTGUARD_HMAC_SECRET via
+#   systemd EnvironmentFile (chmod 0600) rather than hardcoding secrets here.
+#
+# Production Port 631:
+#   To bind standard IPP port 631 without running as root:
+#     sudo setcap 'cap_net_bind_service=+ep' /usr/local/bin/printguard
+#   and set http_bind = "0.0.0.0:631".
+
+[server]
+# Primary HTTP bind address for IPP (/ipp/print/{queue}), /verify, /healthz,
+# and /admin + /api/* (when admin_bind is omitted).
+http_bind = "0.0.0.0:8631"
+# Optional separate management interface for /admin and /api/*:
+# admin_bind = "127.0.0.1:8080"
+# Public base URL embedded into stamped QR verification codes:
+public_base_url = "http://localhost:8631"
+# Never trust X-Forwarded-For unless deployed behind a trusted reverse proxy:
+trust_proxy_headers = false
+# Set true when compiled with `--features mdns` to advertise _ipp._tcp.local.:
+enable_mdns = false
+
+[admin]
+# Bearer token (overridable via PRINTGUARD_ADMIN_TOKEN). Must be non-empty.
+api_token = "change-me-to-a-strong-32-byte-admin-token"
+# HTTP Basic Auth username for browser login to /admin:
+basic_user = "admin"
+# Optional Basic Auth password; defaults to api_token if omitted:
+# basic_password = "change-me-browser-password"
+
+[crypto]
+# Secret key for RFC 2104 HMAC-SHA256 verification URLs (overridable via PRINTGUARD_HMAC_SECRET).
+hmac_secret = "change-me-to-a-strong-32-byte-hmac-secret"
+
+[storage]
+sqlite_path = "./data/printguard.db"
+archive_dir = "./data/archive"
+
+[limits]
+# Max job payload size (100 MiB default)
+max_job_bytes = 104857600
+# Max concurrent CPU-bound PDF QR stamping tasks (2 is ideal for 2-core hosts)
+max_concurrent_stamps = 2
+# Idle read timeout in seconds on RAW TCP 9100 sockets after receiving first byte
+raw_idle_timeout_secs = 5
+# Total read timeout in seconds on RAW TCP 9100 sockets
+raw_total_timeout_secs = 120
+# Expiration TTL in seconds for incomplete IPP Create-Job sessions
+ipp_session_ttl_secs = 300
+
+[qr]
+enabled = true
+# bottom_right | bottom_left | top_right | top_left
+corner = "bottom_right"
+# Visual QR badge size in PDF points (including 4-module quiet zone on all sides; 72.0 pt = 1 inch)
+size_pt = 72.0
+# Margin from visible page edge in PDF points (14.0 pt ~= 5 mm)
+margin_pt = 14.0
+# L | M | Q | H
+ec_level = "M"
+include_caption = true
+
+# --- Upstream Physical Printers / Sinks ---
+
+[printers.library-laser]
+backend = "raw_tcp"
+host = "10.20.50.10"
+port = 9100
+timeout_secs = 30
+
+[printers.admin-color]
+backend = "ipp"
+url = "ipp://10.20.50.11:631/ipp/print"
+timeout_secs = 30
+
+[printers.local-sink]
+backend = "file_sink"
+dir = "./data/delivered"
+
+# --- Virtual Institutional Queues ---
+
+[queues.main]
+display_name = "Campus Main Printer"
+location = "Main Library Floor 1"
+info = "PrintGuard Managed Institutional Queue"
+default_target_printer = "local-sink"
+# Dedicated RAW TCP AppSocket/JetDirect listener for legacy workstations:
+raw_tcp_bind = "0.0.0.0:9100"
+# If true, non-PDF or unstampable PDFs are held/blocked instead of passed through:
+strict_pdf_only = false
+# pass_through | hold | block
+non_pdf_policy = "pass_through"
+# forward | hold | block
+default_action = "forward"
+default_media = "iso_a4_210x297mm"
+
+[queues.secure-finance]
+display_name = "Finance Secure Hold Queue"
+location = "Administration Building Room 204"
+info = "Requires Admin Release Before Printing"
+default_target_printer = "local-sink"
+strict_pdf_only = true
+non_pdf_policy = "hold"
+default_action = "hold"
+default_media = "iso_a4_210x297mm"
+
+# --- Initial Static Policy Rules (seeded into SQLite if routing_rules table is empty) ---
+
+[[rules]]
+id = "quarantine-guest-subnet"
+priority = 10
+enabled = true
+match_node_cidr = "192.168.99.0/24"
+action = "hold"
+reason = "Guest VLAN print jobs require administrator approval"
+
+[[rules]]
+id = "redirect-large-lab"
+priority = 20
+enabled = false
+match_queue = "main"
+match_node_cidr = "10.10.20.0/24"
+action = "redirect"
+target_printer = "library-laser"
+reason = "Route computer lab traffic to high-capacity laser printer"
