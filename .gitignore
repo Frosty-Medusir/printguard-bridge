@@ -1,0 +1,9 @@
+*.db
+*.db-wal
+*.db-shm
+*.secret
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store

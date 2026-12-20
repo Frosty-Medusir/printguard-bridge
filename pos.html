@@ -1,0 +1,1196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Savanna Coffee — Pocket POS</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #edf1f7;
+      --glass: rgba(255, 255, 255, 0.78);
+      --glass-strong: rgba(255, 255, 255, 0.93);
+      --line: rgba(15, 23, 42, 0.08);
+      --ink: #111827;
+      --muted: #6b7280;
+      --ok: #15803d;
+      --ok-bg: #e7f8ed;
+      --warn: #9a6700;
+      --warn-bg: #fff5d6;
+      --err: #b91c1c;
+      --err-bg: #fee2e2;
+      --accent: #111827;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 8%, rgba(59, 130, 246, 0.11), transparent 38%),
+        radial-gradient(circle at 90% 90%, rgba(21, 128, 61, 0.10), transparent 42%),
+        var(--bg);
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 86px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .brand h1 { font-size: 22px; margin: 0; letter-spacing: -0.025em; }
+    .brand p { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+    .hdr-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(16px);
+    }
+    .pill.live { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+    .pill.off { background: var(--err-bg); color: var(--err); border-color: transparent; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    a.nav-btn, button.nav-btn {
+      text-decoration: none;
+      border: 1px solid var(--line);
+      background: var(--glass);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .menu-btn {
+      font-family: inherit;
+      text-align: left;
+      border: 1px solid var(--line);
+      background: var(--glass-strong);
+      border-radius: 16px;
+      padding: 14px;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+    .menu-btn:hover { box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
+    .menu-btn:active { transform: scale(0.98); }
+    .menu-name { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+    .menu-price { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+    .custom-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr auto;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    input, select, textarea {
+      font-family: inherit;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: var(--glass-strong);
+      font-size: 13px;
+      color: var(--ink);
+      outline: none;
+      width: 100%;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #111827; }
+    button { font-family: inherit; cursor: pointer; }
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-dark { background: #111827; color: #fff; }
+    .btn-mpesa { background: var(--ok); color: #fff; }
+    .btn-soft { background: rgba(15, 23, 42, 0.06); color: var(--ink); }
+    .btn-rej { background: var(--err-bg); color: var(--err); }
+
+    .cart-list { min-height: 84px; margin-bottom: 12px; }
+    .cart-empty {
+      border: 1px dashed rgba(15, 23, 42, 0.16);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .cart-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .cart-row:last-child { border-bottom: 0; }
+    .qty-box { display: flex; align-items: center; gap: 6px; }
+    .qty-btn {
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.07);
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .total-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+    .total-val { font-size: 26px; font-weight: 800; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+
+    .subcard {
+      background: rgba(255, 255, 255, 0.68);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .subcard label, .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .inline-row { display: flex; gap: 8px; }
+    .prompt-status {
+      display: none;
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .prompt-status.show { display: flex; }
+    .prompt-status.wait { background: var(--warn-bg); color: var(--warn); }
+    .prompt-status.paid { background: var(--ok-bg); color: var(--ok); }
+    .prompt-status.err { background: var(--err-bg); color: var(--err); }
+
+    .pay-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .pay-opt {
+      border: 1px solid var(--line);
+      background: var(--glass-strong);
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .pay-opt.active { background: #111827; color: #fff; border-color: #111827; }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 99990;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(15, 23, 42, 0.34);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 430px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 22px;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
+    }
+    .modal.wide { max-width: 640px; }
+    .m-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--warn-bg);
+      color: var(--warn);
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge.err { background: var(--err-bg); color: var(--err); }
+    .badge.muted { background: #e5e7eb; color: #374151; }
+    pre.slip {
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px dashed #cbd5e1;
+      background: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.42;
+      white-space: pre-wrap;
+      color: #111;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .actions-2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+    .stack { display: flex; flex-direction: column; gap: 8px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .h-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .h-row:first-of-type { border-top: 0; }
+    a.link { color: #0066cc; text-decoration: none; font-weight: 600; font-size: 12px; }
+
+    #apPill {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 99980;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.10);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(18px);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+    }
+    #apPill.has-pending { background: var(--warn-bg); color: var(--warn); border-color: rgba(154, 103, 0, 0.25); }
+    #apDot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    #apPill.has-pending #apDot { background: #d97706; animation: pulse 1.2s ease-in-out infinite; }
+    #apPill.off #apDot { background: var(--err); }
+    @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.6; } }
+
+    #apDrawer {
+      position: fixed;
+      right: 16px;
+      bottom: 60px;
+      z-index: 99985;
+      width: min(370px, calc(100vw - 32px));
+      max-height: 60vh;
+      overflow-y: auto;
+      display: none;
+      border-radius: 18px;
+      padding: 14px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+    }
+    #apDrawer.open { display: block; }
+
+    #toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99999;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 24px);
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+    }
+    #toast.show { display: flex; }
+    #toast.ok { background: var(--ok); color: #fff; }
+    #toast.err { background: var(--err); color: #fff; }
+    #toast.info { background: #111827; color: #fff; }
+    #toast a, #toast button {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>Savanna Coffee POS</h1>
+        <p>PrintGuard &rarr; Rongta RPP02N-BU (58mm ESC/POS) &middot; PDF &amp; QR Export</p>
+      </div>
+      <div class="hdr-right">
+        <span id="healthPill" class="pill"><span class="dot"></span>Checking...</span>
+        <button id="openImportBtn" class="nav-btn" type="button">Import POS</button>
+        <button id="openHistoryBtn" class="nav-btn" type="button">History</button>
+        <a class="nav-btn" href="/customer" target="_blank" rel="noopener">Customer View &#8599;</a>
+        <a class="nav-btn" href="http://localhost:8631/admin" target="_blank" rel="noopener">PrintGuard &#8599;</a>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <div class="section-title"><span>Menu Items</span><span>Tap to add</span></div>
+        <div id="menuGrid" class="menu-grid"></div>
+
+        <form id="customForm" class="custom-row">
+          <input id="customName" placeholder="Custom item name" />
+          <input id="customPrice" type="number" min="1" step="1" placeholder="Price (KES)" />
+          <button class="btn btn-soft" type="submit">Add</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="section-title">
+          <span>Current Order</span>
+          <button id="clearCartBtn" class="btn-soft" style="border:0;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;" type="button">Clear</button>
+        </div>
+
+        <div id="cartList" class="cart-list"></div>
+
+        <div class="total-bar">
+          <span style="font-weight:700;color:var(--muted);">TOTAL</span>
+          <span id="cartTotal" class="total-val">KES 0.00</span>
+        </div>
+
+        <div class="subcard">
+          <label for="posMpesaPhone">Customer M-Pesa Number (Prompts /customer)</label>
+          <div class="inline-row">
+            <input id="posMpesaPhone" type="tel" inputmode="tel" placeholder="0712345678 or 254712345678" />
+            <button id="promptCustomerBtn" class="btn btn-mpesa" type="button" style="white-space:nowrap;">Prompt Customer</button>
+          </div>
+          <div id="promptStatusBox" class="prompt-status">
+            <span id="promptStatusText"></span>
+            <button id="cancelPromptBtn" class="btn-rej" style="border:0;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;" type="button">Cancel</button>
+          </div>
+        </div>
+
+        <div class="subcard" style="margin-bottom:0;">
+          <label>Direct Counter Print (Skips Customer Prompt)</label>
+          <div class="pay-pills">
+            <button class="pay-opt active" type="button" data-pay="M-Pesa">M-Pesa</button>
+            <button class="pay-opt" type="button" data-pay="Cash">Cash</button>
+            <button class="pay-opt" type="button" data-pay="Card">Card</button>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="customQrInput" style="text-transform:none;letter-spacing:0;font-size:11px;margin-bottom:4px;">Optional Custom QR URL (defaults to HMAC verify link)</label>
+            <input id="customQrInput" type="url" placeholder="https://example.com/verify/..." />
+          </div>
+          <button id="chargeBtn" class="btn btn-dark" style="width:100%;" type="button">Charge &amp; Print Receipt + QR</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Incoming Payment Approval Popup -->
+  <div id="apBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-label="Incoming payment confirmation">
+    <div id="apModal" class="modal"></div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receiptBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-label="Receipt details">
+    <div id="receiptModal" class="modal"></div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-label="Receipt history">
+    <div class="modal wide">
+      <div class="m-top">
+        <strong style="font-size:16px;">Receipt History (SQLite)</strong>
+        <button class="btn-soft btn" style="padding:6px 10px;font-size:12px;" type="button" id="closeHistoryBtn">Close</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- External POS Import Modal -->
+  <div id="importBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-label="Import POS receipt">
+    <div class="modal">
+      <div class="m-top">
+        <strong style="font-size:16px;">Import External POS Receipt</strong>
+        <button class="btn-soft btn" style="padding:6px 10px;font-size:12px;" type="button" id="closeImportBtn">Close</button>
+      </div>
+      <form id="importForm">
+        <div class="form-grid">
+          <div>
+            <span class="field-label">POS System</span>
+            <select id="impSystem">
+              <option value="savanna_pos">Savanna POS</option>
+              <option value="mpesa_tap">M-Pesa Tap &amp; Pay</option>
+              <option value="generic_json">Generic POS JSON</option>
+            </select>
+          </div>
+          <div>
+            <span class="field-label">External Receipt ID</span>
+            <input id="impExtId" placeholder="EXT-1001" required />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div>
+            <span class="field-label">Merchant</span>
+            <input id="impMerchant" value="Savanna POS" />
+          </div>
+          <div>
+            <span class="field-label">Total (KES)</span>
+            <input id="impTotal" type="number" min="1" step="0.01" value="650" required />
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <span class="field-label">Optional QR Override URL</span>
+          <input id="impQrUrl" type="url" placeholder="https://..." />
+        </div>
+        <div style="margin-bottom:12px;">
+          <span class="field-label">Line Items JSON</span>
+          <textarea id="impItems" rows="3">[{"name":"Latte","qty":1,"price":350},{"name":"Croissant","qty":1,"price":300}]</textarea>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px;">
+          <input id="impPrint" type="checkbox" style="width:auto;" />
+          Also route through PrintGuard to Rongta printer
+        </label>
+        <button class="btn btn-dark" style="width:100%;" type="submit">Import &amp; Prepare PDF</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bottom-right Payments Drawer & Pill -->
+  <div id="apDrawer"></div>
+  <button id="apPill" type="button"><span id="apDot"></span><span id="apPillText">Payments live</span></button>
+
+  <script>
+    const MENU = [
+      { id: "cap", name: "Cappuccino", price: 350 },
+      { id: "lat", name: "Cafe Latte", price: 350 },
+      { id: "esp", name: "Espresso", price: 250 },
+      { id: "ame", name: "Americano", price: 300 },
+      { id: "cro", name: "Croissant", price: 250 },
+      { id: "muf", name: "Muffin", price: 220 },
+      { id: "moc", name: "Iced Mocha", price: 420 },
+      { id: "cha", name: "Chai Masala", price: 280 }
+    ];
+
+    const origTitle = document.title;
+    let cart = [];
+    let selectedPay = "M-Pesa";
+    let activePromptId = "";
+    let activePromptState = "";
+    let toastTimer = null;
+
+    let apInitialized = false;
+    let apMinimized = false;
+    let apDrawerOpen = false;
+    let apBusy = false;
+    let apLastSig = "";
+    let apState = { pending: [], recent: [], dry_run: false };
+    const seenTxIds = new Set();
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function safeUrl(u) {
+      const s = String(u || "");
+      return (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("/")) ? s : "";
+    }
+
+    function money(cur, n) {
+      return esc(cur || "KES") + " " + Number(n || 0).toLocaleString(undefined, {
+        minimumFractionDigits: 2, maximumFractionDigits: 2
+      });
+    }
+
+    function cartTotal() {
+      return cart.reduce((acc, it) => acc + it.qty * it.price, 0);
+    }
+
+    function showToast(htmlContent, kind, ms) {
+      const t = document.getElementById("toast");
+      if (toastTimer) clearTimeout(toastTimer);
+      t.className = "show " + (kind || "info");
+      t.innerHTML = htmlContent;
+      toastTimer = setTimeout(() => { t.className = ""; }, ms || 6500);
+    }
+
+    function chime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.09);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+        setTimeout(() => ctx.close().catch(() => {}), 500);
+      } catch (_) {}
+    }
+
+    function renderMenu() {
+      document.getElementById("menuGrid").innerHTML = MENU.map(function (m) {
+        return '<button type="button" class="menu-btn" data-add="' + esc(m.id) + '">' +
+          '<div class="menu-name">' + esc(m.name) + '</div>' +
+          '<div class="menu-price">' + money("KES", m.price) + '</div>' +
+        '</button>';
+      }).join("");
+    }
+
+    function addToCart(name, price) {
+      const existing = cart.find(it => it.name === name && it.price === price);
+      if (existing) existing.qty += 1;
+      else cart.push({ name, qty: 1, price });
+      renderCart();
+    }
+
+    function renderCart() {
+      const box = document.getElementById("cartList");
+      if (!cart.length) {
+        box.innerHTML = '<div class="cart-empty">Tap menu items on the left to build an order.</div>';
+      } else {
+        box.innerHTML = cart.map(function (it, idx) {
+          return '<div class="cart-row">' +
+            '<div><strong>' + esc(it.name) + '</strong><div style="font-size:12px;color:var(--muted);">' + money("KES", it.price) + ' each</div></div>' +
+            '<div class="qty-box">' +
+              '<button type="button" class="qty-btn" data-qty="-1" data-idx="' + idx + '">-</button>' +
+              '<span style="min-width:20px;text-align:center;font-weight:700;">' + it.qty + '</span>' +
+              '<button type="button" class="qty-btn" data-qty="1" data-idx="' + idx + '">+</button>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+      }
+      document.getElementById("cartTotal").innerHTML = money("KES", cartTotal());
+    }
+
+    function setPromptStatus(kind, text, showCancel) {
+      const box = document.getElementById("promptStatusBox");
+      const txt = document.getElementById("promptStatusText");
+      const btn = document.getElementById("cancelPromptBtn");
+      if (!text) {
+        box.className = "prompt-status";
+        return;
+      }
+      box.className = "prompt-status show " + kind;
+      txt.textContent = text;
+      btn.style.display = showCancel ? "inline-block" : "none";
+    }
+
+    function openReceiptModal(rec) {
+      const vUrl = safeUrl(rec.verify_url);
+      const tUrl = safeUrl(rec.tampered_url);
+      const pdfUrl = safeUrl(rec.pdf_url || ("/receipt/" + encodeURIComponent(rec.job_id || "") + ".pdf?download=1"));
+      const txtUrl = safeUrl(rec.txt_url || ("/receipt/" + encodeURIComponent(rec.job_id || "") + ".txt"));
+      document.getElementById("receiptModal").innerHTML =
+        '<div class="m-top">' +
+          '<span class="badge ok">Ref: ' + esc(rec.job_id || "ok") + '</span>' +
+          '<button type="button" class="btn btn-soft" style="padding:6px 10px;font-size:12px;" id="closeReceiptBtn">Close</button>' +
+        '</div>' +
+        '<div style="font-weight:700;font-size:16px;">Order ' + esc(rec.order_id) + '</div>' +
+        '<pre class="slip">' + esc(rec.preview || "") + '</pre>' +
+        '<div class="stack">' +
+          (pdfUrl ? '<a class="btn btn-mpesa" style="text-align:center;text-decoration:none;" href="' + esc(pdfUrl) + '" download>Download Receipt PDF</a>' : '') +
+          (txtUrl ? '<a class="btn btn-soft" style="text-align:center;text-decoration:none;" href="' + esc(txtUrl) + '" download>Download Receipt .TXT</a>' : '') +
+          (vUrl ? '<a class="btn btn-soft" style="text-align:center;text-decoration:none;" href="' + esc(vUrl) + '" target="_blank" rel="noopener">Open Valid Verify Link</a>' : '') +
+          (tUrl ? '<a class="btn btn-rej" style="text-align:center;text-decoration:none;" href="' + esc(tUrl) + '" target="_blank" rel="noopener">Test Tampered Signature</a>' : '') +
+          '<button type="button" class="btn btn-dark" data-reprint="' + esc(rec.job_id) + '">Reprint on Rongta Printer</button>' +
+        '</div>';
+      document.getElementById("receiptBackdrop").classList.add("open");
+    }
+
+    async function checkHealth() {
+      const pill = document.getElementById("healthPill");
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        pill.className = "pill live";
+        pill.innerHTML = '<span class="dot"></span>' + (data.dry_run ? "Bridge Ready (Dry-Run)" : "Bridge Ready");
+      } catch (_) {
+        pill.className = "pill off";
+        pill.innerHTML = '<span class="dot"></span>Bridge Offline';
+      }
+    }
+
+    async function pollActivePrompt() {
+      if (!activePromptId) return;
+      try {
+        const res = await fetch("/api/checkout/active?prompt_id=" + encodeURIComponent(activePromptId), {
+          cache: "no-store"
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const p = data.prompt;
+        if (!p) return;
+        if (p.status !== activePromptState) {
+          activePromptState = p.status;
+          if (p.status === "PAID") {
+            setPromptStatus("paid", "Paid (" + p.tx_id + ") — review popup to print", false);
+          } else if (p.status === "CANCELLED") {
+            setPromptStatus("err", "Prompt cancelled", false);
+            activePromptId = "";
+          } else {
+            setPromptStatus("wait", "Waiting for " + p.phone + " to pay...", true);
+          }
+        }
+      } catch (_) {}
+    }
+
+    function statusBadge(st) {
+      if (st === "SENT_TO_PRINTGUARD") return '<span class="badge ok">Printed</span>';
+      if (st === "PRINT_FAILED") return '<span class="badge err">Failed</span>';
+      if (st === "REJECTED") return '<span class="badge muted">Rejected</span>';
+      return '<span class="badge">' + esc(st) + '</span>';
+    }
+
+    function renderApprovals() {
+      const pending = apState.pending || [];
+      const recent = apState.recent || [];
+      const pill = document.getElementById("apPill");
+      const pillText = document.getElementById("apPillText");
+      const backdrop = document.getElementById("apBackdrop");
+      const modal = document.getElementById("apModal");
+      const drawer = document.getElementById("apDrawer");
+
+      document.title = (pending.length ? "(" + pending.length + ") " : "") + origTitle;
+      pill.classList.remove("off");
+      if (pending.length > 0) {
+        pill.classList.add("has-pending");
+        pillText.textContent = pending.length === 1
+          ? "1 payment waiting · Review"
+          : pending.length + " payments waiting · Review";
+      } else {
+        pill.classList.remove("has-pending");
+        pillText.textContent = apState.dry_run ? "Payments live (dry-run)" : "Payments live";
+      }
+
+      if (pending.length > 0 && !apMinimized) {
+        const it = pending[pending.length - 1];
+        const qBadge = pending.length > 1 ? '<span class="badge muted">1 of ' + pending.length + '</span>' : "";
+        modal.innerHTML =
+          '<div class="m-top">' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;"><span class="badge">Incoming Payment</span>' + qBadge + '</div>' +
+            '<button type="button" class="btn btn-soft" style="padding:5px 10px;font-size:11px;" data-ap-act="hide">Hide</button>' +
+          '</div>' +
+          '<div style="font-size:32px;font-weight:800;letter-spacing:-0.03em;font-variant-numeric:tabular-nums;">' + money(it.currency, it.amount) + '</div>' +
+          '<div style="font-size:12px;color:var(--muted);line-height:1.45;margin-top:4px;">' +
+            '<strong>' + esc(it.provider) + '</strong> &middot; ' + esc(it.tx_id) +
+            (it.phone ? '<br/>M-Pesa: <strong>' + esc(it.phone) + '</strong>' : '') +
+            '<br/>Order: ' + esc(it.order_id) + ' &middot; ' + esc(it.received_at) +
+          '</div>' +
+          '<pre class="slip">' + esc(it.preview) + '</pre>' +
+          '<div class="actions-2">' +
+            '<button type="button" class="btn btn-rej" data-ap-act="reject" data-tx="' + esc(it.tx_id) + '">Reject</button>' +
+            '<button type="button" class="btn btn-dark" data-ap-act="approve" data-tx="' + esc(it.tx_id) + '">Accept &amp; Print</button>' +
+          '</div>' +
+          '<div style="margin-top:10px;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">' +
+            '<span>' + (apState.dry_run ? "Dry-run mode" : "Routes via PrintGuard") + '</span>' +
+            '<a class="link" href="/approvals">Full queue</a>' +
+          '</div>';
+        backdrop.classList.add("open");
+        drawer.classList.remove("open");
+      } else {
+        backdrop.classList.remove("open");
+        if (apDrawerOpen) {
+          const rows = recent.slice(0, 8).map(function (it) {
+            const vUrl = safeUrl(it.verify_url);
+            const pdfUrl = safeUrl(it.pdf_url);
+            const right = it.status === "PRINT_FAILED"
+              ? '<button type="button" class="btn btn-dark" style="padding:4px 8px;font-size:11px;" data-ap-act="approve" data-tx="' + esc(it.tx_id) + '">Retry</button>'
+              : (pdfUrl ? '<a class="link" href="' + esc(pdfUrl) + '" download>PDF</a>' : '') +
+                (vUrl ? '<a class="link" href="' + esc(vUrl) + '" target="_blank" rel="noopener">QR</a>' : '');
+            return '<div class="h-row">' +
+              '<div><strong>' + esc(it.order_id) + '</strong> &middot; ' + money(it.currency, it.amount) +
+                '<div style="font-size:11px;color:var(--muted);">' + esc(it.provider) + ' ' + esc(it.tx_id) + (it.phone ? ' · ' + esc(it.phone) : '') + '</div></div>' +
+              '<div style="display:flex;gap:6px;align-items:center;">' + statusBadge(it.status) + right + '</div>' +
+            '</div>';
+          }).join("");
+          drawer.innerHTML =
+            '<div class="m-top" style="margin-bottom:6px;">' +
+              '<strong style="font-size:13px;">Recent Payments</strong>' +
+              '<button type="button" class="btn btn-soft" style="padding:4px 8px;font-size:11px;" data-ap-act="close-drawer">Close</button>' +
+            '</div>' +
+            (rows || '<div style="font-size:12px;color:var(--muted);padding:8px 0;">No payment webhooks yet.</div>');
+          drawer.classList.add("open");
+        } else {
+          drawer.classList.remove("open");
+        }
+      }
+    }
+
+    async function pollApprovals(force) {
+      if (apBusy && !force) return;
+      try {
+        const res = await fetch("/api/approvals", { cache: "no-store" });
+        const pill = document.getElementById("apPill");
+        if (res.status === 401) {
+          pill.className = "off";
+          document.getElementById("apPillText").textContent = "Auth required (/approvals)";
+          return;
+        }
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        const pending = data.pending || [];
+
+        let hasNew = false;
+        for (const it of pending) {
+          if (!seenTxIds.has(it.tx_id)) {
+            seenTxIds.add(it.tx_id);
+            if (apInitialized) hasNew = true;
+          }
+        }
+        if (!apInitialized) {
+          apInitialized = true;
+        } else if (hasNew) {
+          apMinimized = false;
+          apDrawerOpen = false;
+          chime();
+        }
+        if (!pending.length) apMinimized = false;
+
+        const sig = JSON.stringify(data) + "|" + apMinimized + "|" + apDrawerOpen;
+        apState = data;
+        if (sig !== apLastSig || force) {
+          apLastSig = sig;
+          renderApprovals();
+        }
+      } catch (_) {
+        document.getElementById("apPill").className = "off";
+        document.getElementById("apPillText").textContent = "Bridge offline";
+      }
+    }
+
+    async function decideApproval(action, txId) {
+      apBusy = true;
+      document.querySelectorAll("#apModal button").forEach((b) => { b.disabled = true; });
+      try {
+        const url = action === "approve" ? "/api/approvals/approve" : "/api/approvals/reject";
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tx_id: txId })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          if (action === "approve") {
+            const vUrl = safeUrl(data.verify_url);
+            const pdfUrl = safeUrl(data.pdf_url);
+            const pdfLink = pdfUrl ? ' <a href="' + esc(pdfUrl) + '" download>PDF</a>' : "";
+            const qrLink = vUrl ? ' <a href="' + esc(vUrl) + '" target="_blank" rel="noopener">QR</a>' : "";
+            showToast("Accepted " + esc(txId) + " — sent to PrintGuard" + pdfLink + qrLink, "ok", 7500);
+            cart = [];
+            renderCart();
+            activePromptId = "";
+            setPromptStatus("", "", false);
+          } else {
+            showToast("Rejected " + esc(txId) + " — nothing printed", "info", 4500);
+          }
+        } else if (data.status === "print_failed") {
+          showToast(
+            "Print failed for " + esc(txId) + ": " + esc(data.error || "PrintGuard unreachable") +
+            ' <button type="button" data-ap-act="approve" data-tx="' + esc(txId) + '">Retry</button>',
+            "err",
+            10000
+          );
+        } else {
+          showToast("Error: " + esc(data.error || res.status), "err", 6000);
+        }
+      } catch (_) {
+        showToast("Network error for " + esc(txId), "err", 5000);
+      } finally {
+        apBusy = false;
+        apLastSig = "";
+        await pollApprovals(true);
+      }
+    }
+
+    async function openHistory() {
+      const box = document.getElementById("historyList");
+      box.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:12px 0;">Loading receipts...</div>';
+      document.getElementById("historyBackdrop").classList.add("open");
+      try {
+        const res = await fetch("/api/receipts", { cache: "no-store" });
+        const data = await res.json();
+        const rows = data.receipts || [];
+        if (!rows.length) {
+          box.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:12px 0;">No receipts saved yet.</div>';
+          return;
+        }
+        box.innerHTML = rows.map(function (r) {
+          return '<div class="h-row">' +
+            '<div>' +
+              '<strong>' + esc(r.order_id) + '</strong> &middot; ' + money(r.currency, r.total) +
+              '<div style="font-size:12px;color:var(--muted);">Ref: ' + esc(r.job_id) +
+                (r.payment_method ? ' &middot; ' + esc(r.payment_method) : '') +
+                (r.customer_phone ? ' &middot; ' + esc(r.customer_phone) : '') +
+                ' &middot; Prints: ' + esc(r.print_count) + '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<a class="btn btn-soft" style="padding:6px 10px;font-size:12px;text-decoration:none;" href="' + esc(safeUrl(r.pdf_url)) + '" download>PDF</a>' +
+              '<button type="button" class="btn btn-soft" style="padding:6px 10px;font-size:12px;" data-reprint="' + esc(r.job_id) + '">Reprint</button>' +
+              '<a class="btn btn-mpesa" style="padding:6px 10px;font-size:12px;text-decoration:none;" href="' + esc(safeUrl(r.verify_url)) + '" target="_blank" rel="noopener">Verify</a>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+      } catch (_) {
+        box.innerHTML = '<div style="font-size:13px;color:var(--err);padding:12px 0;">Could not load history.</div>';
+      }
+    }
+
+    document.getElementById("customForm").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      const name = document.getElementById("customName").value.trim();
+      const price = Number(document.getElementById("customPrice").value);
+      if (!name || !Number.isFinite(price) || price <= 0) {
+        showToast("Enter a valid custom item name and positive price.", "err", 3500);
+        return;
+      }
+      addToCart(name, Math.round(price * 100) / 100);
+      document.getElementById("customName").value = "";
+      document.getElementById("customPrice").value = "";
+    });
+
+    document.getElementById("clearCartBtn").addEventListener("click", function () {
+      cart = [];
+      renderCart();
+    });
+
+    document.getElementById("promptCustomerBtn").addEventListener("click", async function () {
+      const phone = document.getElementById("posMpesaPhone").value.trim();
+      if (!phone) {
+        setPromptStatus("err", "Enter the customer M-Pesa number first.", false);
+        return;
+      }
+      if (!cart.length) {
+        setPromptStatus("err", "Add at least one item to the order first.", false);
+        return;
+      }
+      const btn = this;
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/checkout/prompt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            merchant: "Savanna Coffee Demo",
+            order_id: "POS-" + String(Date.now()).slice(-4),
+            currency: "KES",
+            phone,
+            items: cart
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setPromptStatus("err", data.error || "Could not send prompt.", false);
+          return;
+        }
+        activePromptId = data.prompt.prompt_id;
+        activePromptState = data.prompt.status;
+        setPromptStatus("wait", "Waiting for " + data.prompt.phone + " to pay...", true);
+        showToast("Prompt sent to " + esc(data.prompt.phone) + " on /customer", "info", 4000);
+      } catch (_) {
+        setPromptStatus("err", "Bridge unreachable.", false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("cancelPromptBtn").addEventListener("click", async function () {
+      if (!activePromptId) return;
+      try {
+        await fetch("/api/checkout/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt_id: activePromptId })
+        });
+        activePromptId = "";
+        activePromptState = "";
+        setPromptStatus("", "", false);
+        showToast("Payment prompt cancelled.", "info", 3000);
+      } catch (_) {}
+    });
+
+    document.getElementById("chargeBtn").addEventListener("click", async function () {
+      if (!cart.length) {
+        showToast("Add at least one item first.", "err", 3000);
+        return;
+      }
+      const btn = this;
+      btn.disabled = true;
+      try {
+        const res = await fetch("/receipt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            merchant: "Savanna Coffee Demo",
+            order_id: "ORD-" + String(Date.now()).slice(-4),
+            currency: "KES",
+            payment_method: selectedPay,
+            customer_phone: document.getElementById("posMpesaPhone").value.trim(),
+            qr_url: document.getElementById("customQrInput").value.trim(),
+            items: cart
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast("Print error: " + esc(data.error || res.status), "err", 6000);
+          return;
+        }
+        openReceiptModal(data);
+        cart = [];
+        renderCart();
+      } catch (_) {
+        showToast("Bridge unreachable.", "err", 5000);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("openImportBtn").addEventListener("click", function () {
+      document.getElementById("impExtId").value = "EXT-" + String(Date.now()).slice(-4);
+      document.getElementById("importBackdrop").classList.add("open");
+    });
+    document.getElementById("closeImportBtn").addEventListener("click", function () {
+      document.getElementById("importBackdrop").classList.remove("open");
+    });
+
+    document.getElementById("importForm").addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      let items;
+      try {
+        items = JSON.parse(document.getElementById("impItems").value);
+        if (!Array.isArray(items)) throw new Error("Items must be a JSON array");
+      } catch (e) {
+        showToast("Invalid items JSON: " + esc(e.message), "err", 4500);
+        return;
+      }
+      const btn = this.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/pos/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pos_system: document.getElementById("impSystem").value,
+            external_receipt_id: document.getElementById("impExtId").value.trim(),
+            merchant: document.getElementById("impMerchant").value.trim(),
+            total: Number(document.getElementById("impTotal").value),
+            qr_url: document.getElementById("impQrUrl").value.trim(),
+            items,
+            print: document.getElementById("impPrint").checked
+          })
+        });
+        const data = await res.json();
+        if (!res.ok && !data.job_id) {
+          showToast("Import error: " + esc(data.error || res.status), "err", 6000);
+          return;
+        }
+        document.getElementById("importBackdrop").classList.remove("open");
+        openReceiptModal(data);
+        showToast("Imported " + esc(data.pos_system) + " receipt (" + esc(data.job_id) + ")", "ok", 5000);
+      } catch (_) {
+        showToast("Bridge unreachable.", "err", 5000);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("openHistoryBtn").addEventListener("click", openHistory);
+    document.getElementById("closeHistoryBtn").addEventListener("click", function () {
+      document.getElementById("historyBackdrop").classList.remove("open");
+    });
+
+    document.addEventListener("click", async function (ev) {
+      if (!(ev.target instanceof Element)) return;
+
+      const addBtn = ev.target.closest("[data-add]");
+      if (addBtn) {
+        const item = MENU.find(m => m.id === addBtn.getAttribute("data-add"));
+        if (item) addToCart(item.name, item.price);
+        return;
+      }
+
+      const qtyBtn = ev.target.closest("[data-qty]");
+      if (qtyBtn) {
+        const idx = Number(qtyBtn.getAttribute("data-idx"));
+        const delta = Number(qtyBtn.getAttribute("data-qty"));
+        if (cart[idx]) {
+          cart[idx].qty += delta;
+          if (cart[idx].qty <= 0) cart.splice(idx, 1);
+          renderCart();
+        }
+        return;
+      }
+
+      const payOpt = ev.target.closest("[data-pay]");
+      if (payOpt) {
+        selectedPay = payOpt.getAttribute("data-pay");
+        document.querySelectorAll("[data-pay]").forEach(el => el.classList.remove("active"));
+        payOpt.classList.add("active");
+        return;
+      }
+
+      if (ev.target.closest("#closeReceiptBtn")) {
+        document.getElementById("receiptBackdrop").classList.remove("open");
+        return;
+      }
+
+      const reprintBtn = ev.target.closest("[data-reprint]");
+      if (reprintBtn) {
+        const jobId = reprintBtn.getAttribute("data-reprint");
+        reprintBtn.disabled = true;
+        try {
+          const res = await fetch("/reprint/" + encodeURIComponent(jobId), { method: "POST" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Reprint failed");
+          showToast("Reprinted " + esc(data.order_id) + " via PrintGuard", "ok", 4500);
+          openReceiptModal(data);
+        } catch (e) {
+          showToast(esc(e.message), "err", 5000);
+        } finally {
+          reprintBtn.disabled = false;
+        }
+        return;
+      }
+
+      if (ev.target.closest("#apPill")) {
+        if ((apState.pending || []).length > 0) {
+          apMinimized = false;
+          apDrawerOpen = false;
+        } else {
+          apDrawerOpen = !apDrawerOpen;
+        }
+        apLastSig = "";
+        renderApprovals();
+        return;
+      }
+
+      const apEl = ev.target.closest("[data-ap-act]");
+      if (apEl) {
+        const act = apEl.getAttribute("data-ap-act");
+        if (act === "hide") {
+          apMinimized = true;
+          apLastSig = "";
+          renderApprovals();
+          return;
+        }
+        if (act === "close-drawer") {
+          apDrawerOpen = false;
+          apLastSig = "";
+          renderApprovals();
+          return;
+        }
+        if (act === "approve" || act === "reject") {
+          const tx = apEl.getAttribute("data-tx");
+          if (tx) decideApproval(act, tx);
+        }
+      }
+    });
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
+        if (document.getElementById("apBackdrop").classList.contains("open")) {
+          apMinimized = true;
+          apLastSig = "";
+          renderApprovals();
+        } else if (apDrawerOpen) {
+          apDrawerOpen = false;
+          apLastSig = "";
+          renderApprovals();
+        } else {
+          document.getElementById("receiptBackdrop").classList.remove("open");
+          document.getElementById("historyBackdrop").classList.remove("open");
+          document.getElementById("importBackdrop").classList.remove("open");
+        }
+      }
+    });
+
+    renderMenu();
+    renderCart();
+    checkHealth();
+    pollApprovals(true);
+    setInterval(pollApprovals, 1500);
+    setInterval(pollActivePrompt, 1500);
+    setInterval(checkHealth, 10000);
+  </script>
+</body>
+</html>

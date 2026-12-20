@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>M-Pesa Customer Wallet — Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef2f7;
+      --glass: rgba(255, 255, 255, 0.78);
+      --glass-strong: rgba(255, 255, 255, 0.92);
+      --line: rgba(15, 23, 42, 0.08);
+      --ink: #111827;
+      --muted: #6b7280;
+      --mpesa: #15803d;
+      --mpesa-bg: #e7f8ed;
+      --warn: #9a6700;
+      --warn-bg: #fff5d6;
+      --err: #b91c1c;
+      --err-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(21, 128, 61, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(30, 64, 175, 0.10), transparent 45%),
+        var(--bg);
+      display: grid;
+      place-items: center;
+      padding: 20px 14px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border-radius: 24px;
+      padding: 22px;
+    }
+    .top-brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--mpesa-bg);
+      color: var(--mpesa);
+      letter-spacing: 0.01em;
+    }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .pill.err { background: var(--err-bg); color: var(--err); }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    h1 { font-size: 22px; letter-spacing: -0.025em; margin: 0 0 4px; }
+    h2 { font-size: 17px; letter-spacing: -0.02em; margin: 0 0 4px; }
+    .muted { color: var(--muted); font-size: 13px; margin: 0; line-height: 1.45; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #374151;
+      margin: 14px 0 6px;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 13px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: var(--glass-strong);
+      font-family: inherit;
+      font-size: 15px;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus { border-color: var(--mpesa); }
+    button {
+      font-family: inherit;
+      border: 0;
+      border-radius: 13px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.985); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { width: 100%; background: var(--mpesa); color: #fff; margin-top: 16px; }
+    .btn-dark { width: 100%; background: #111827; color: #fff; }
+    .btn-ghost {
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--ink);
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 10px;
+    }
+    .wallet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .balance {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      margin: 10px 0 14px;
+    }
+    .topup-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .items {
+      list-style: none;
+      margin: 14px 0;
+      padding: 0;
+      border-top: 1px dashed rgba(15, 23, 42, 0.14);
+      border-bottom: 1px dashed rgba(15, 23, 42, 0.14);
+    }
+    .items li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 0;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin: 8px 0 16px;
+    }
+    .total-val {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+    }
+    .alert {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .alert.show { display: block; }
+    .alert.ok { background: var(--mpesa-bg); color: var(--mpesa); }
+    .alert.err { background: var(--err-bg); color: var(--err); }
+    .idle-box {
+      text-align: center;
+      padding: 18px 8px;
+    }
+    .foot-link {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .foot-link a { color: var(--ink); font-weight: 600; text-decoration: none; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <!-- Login / Create Wallet -->
+    <section id="loginView" class="card">
+      <div class="top-brand">
+        <span class="pill"><span class="dot"></span>Simulated M-Pesa</span>
+      </div>
+      <h1>Sign in or Create Account</h1>
+      <p class="muted">Use your M-Pesa number to create a demo wallet with a simulated balance. Enter the same number on /pos to receive payment prompts.</p>
+
+      <form id="loginForm">
+        <label for="loginPhone">M-Pesa Phone Number</label>
+        <input id="loginPhone" type="tel" inputmode="tel" placeholder="0712 345 678 or 254712345678" autocomplete="tel" required />
+
+        <label for="loginName">Account Name (optional)</label>
+        <input id="loginName" type="text" placeholder="e.g. Joseph" autocomplete="name" />
+
+        <label for="loginBalance">Starting Balance in KES (new accounts only)</label>
+        <input id="loginBalance" type="number" min="0" max="1000000" step="50" value="5000" />
+
+        <button id="loginBtn" class="btn-primary" type="submit">Continue with M-Pesa</button>
+      </form>
+      <div id="loginAlert" class="alert"></div>
+    </section>
+
+    <!-- Logged-In Wallet + Active Checkout Prompt -->
+    <div id="appView" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <section class="card">
+        <div class="wallet-head">
+          <div>
+            <span class="pill"><span class="dot"></span>Wallet Active</span>
+            <h2 id="walletTitle" style="margin-top:8px;">M-Pesa Wallet</h2>
+            <p id="walletPhone" class="muted"></p>
+          </div>
+          <button id="switchBtn" class="btn-ghost" type="button">Switch</button>
+        </div>
+
+        <div id="walletBalance" class="balance">KES 0.00</div>
+        <div class="topup-row">
+          <button class="btn-ghost" type="button" data-topup="1000">+ KES 1,000</button>
+          <button class="btn-ghost" type="button" data-topup="5000">+ KES 5,000</button>
+        </div>
+        <div id="walletAlert" class="alert"></div>
+      </section>
+
+      <section class="card">
+        <div id="promptIdle" class="idle-box">
+          <span class="pill warn" style="margin-bottom:10px;"><span class="dot"></span>Waiting for Cashier</span>
+          <h2>No Payment Prompt Yet</h2>
+          <p id="idleHint" class="muted">Select items on /pos, enter this number, and click Prompt Customer.</p>
+        </div>
+
+        <div id="promptActive" class="hidden">
+          <div class="top-brand" style="margin-bottom:10px;">
+            <span id="promptBadge" class="pill warn"><span class="dot"></span>Payment Requested</span>
+            <span id="promptId" class="muted" style="font-size:12px;"></span>
+          </div>
+          <h2 id="promptMerchant">Checkout</h2>
+          <p id="promptOrder" class="muted"></p>
+
+          <ul id="promptItems" class="items"></ul>
+
+          <div class="total-line">
+            <span class="muted" style="font-weight:700;">Total Due</span>
+            <span id="promptTotal" class="total-val">KES 0.00</span>
+          </div>
+
+          <button id="payBtn" class="btn-dark" type="button">Pay Now via M-Pesa</button>
+          <div id="promptAlert" class="alert"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="foot-link">
+      Demo companion for <a href="/pos">/pos Terminal</a>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "pg_demo_mpesa_phone";
+    let currentPhone = "";
+    let activePrompt = null;
+    let lastPromptId = "";
+    let pollTimer = null;
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function fmt(cur, n) {
+      return esc(cur || "KES") + " " + Number(n || 0).toLocaleString(undefined, {
+        minimumFractionDigits: 2, maximumFractionDigits: 2
+      });
+    }
+
+    function showAlert(id, msg, kind) {
+      const el = document.getElementById(id);
+      if (!msg) {
+        el.className = "alert";
+        el.textContent = "";
+        return;
+      }
+      el.className = "alert show " + (kind || "ok");
+      el.textContent = msg;
+    }
+
+    function renderWallet(w) {
+      if (!w) return;
+      currentPhone = w.phone;
+      localStorage.setItem(STORAGE_KEY, w.phone);
+      document.getElementById("walletTitle").textContent = w.display_name ? w.display_name : "M-Pesa Wallet";
+      document.getElementById("walletPhone").textContent = "Phone: " + w.phone;
+      document.getElementById("idleHint").textContent =
+        "Select items on /pos, enter " + w.phone + ", and tap Prompt Customer.";
+      document.getElementById("walletBalance").innerHTML = fmt(w.currency || "KES", w.balance);
+    }
+
+    function renderPrompt(p) {
+      const idle = document.getElementById("promptIdle");
+      const active = document.getElementById("promptActive");
+      if (!p) {
+        activePrompt = null;
+        idle.classList.remove("hidden");
+        active.classList.add("hidden");
+        return;
+      }
+
+      activePrompt = p;
+      idle.classList.add("hidden");
+      active.classList.remove("hidden");
+
+      const badge = document.getElementById("promptBadge");
+      const payBtn = document.getElementById("payBtn");
+      document.getElementById("promptId").textContent = p.prompt_id;
+      document.getElementById("promptMerchant").textContent = p.merchant || "Checkout";
+      document.getElementById("promptOrder").textContent = "Order " + p.order_id;
+      document.getElementById("promptTotal").innerHTML = fmt(p.currency || "KES", p.amount);
+      document.getElementById("promptItems").innerHTML = (p.items || []).map(function (it) {
+        const qty = Number(it.qty || 1);
+        const price = Number(it.price || 0);
+        return "<li><span>" + esc(qty) + "x " + esc(it.name) + "</span><span>" + fmt(p.currency || "KES", qty * price) + "</span></li>";
+      }).join("");
+
+      if (p.prompt_id !== lastPromptId) {
+        lastPromptId = p.prompt_id;
+        showAlert("promptAlert", "", "ok");
+      }
+
+      if (p.status === "PAID") {
+        badge.className = "pill";
+        badge.innerHTML = '<span class="dot"></span>Paid &middot; Webhook Sent';
+        payBtn.classList.add("hidden");
+        showAlert(
+          "promptAlert",
+          "Payment confirmed (" + p.tx_id + "). Waiting for cashier to Accept & Print on /pos.",
+          "ok"
+        );
+      } else {
+        badge.className = "pill warn";
+        badge.innerHTML = '<span class="dot"></span>Payment Requested';
+        payBtn.classList.remove("hidden");
+        payBtn.textContent = "Pay " + (p.currency || "KES") + " " + Number(p.amount || 0).toLocaleString(undefined, {
+          minimumFractionDigits: 2, maximumFractionDigits: 2
+        }) + " via M-Pesa";
+      }
+    }
+
+    async function doLogin(phone, name, initialBalance) {
+      const res = await fetch("/api/wallet/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          name: name || "",
+          initial_balance: initialBalance
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Sign in failed");
+
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      renderWallet(data.wallet);
+      if (data.created) {
+        showAlert("walletAlert", "Account created with simulated balance.", "ok");
+        setTimeout(() => showAlert("walletAlert", "", "ok"), 3500);
+      } else {
+        showAlert("walletAlert", "", "ok");
+      }
+      await poll();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(poll, 1500);
+    }
+
+    async function poll() {
+      if (!currentPhone) return;
+      try {
+        const res = await fetch("/api/checkout/active?phone=" + encodeURIComponent(currentPhone), {
+          cache: "no-store"
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.wallet) renderWallet(data.wallet);
+        renderPrompt(data.prompt || null);
+      } catch (_) {}
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      const btn = document.getElementById("loginBtn");
+      btn.disabled = true;
+      showAlert("loginAlert", "", "err");
+      try {
+        await doLogin(
+          document.getElementById("loginPhone").value.trim(),
+          document.getElementById("loginName").value.trim(),
+          document.getElementById("loginBalance").value
+        );
+      } catch (e) {
+        showAlert("loginAlert", e.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("switchBtn").addEventListener("click", function () {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = null;
+      currentPhone = "";
+      activePrompt = null;
+      lastPromptId = "";
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      showAlert("loginAlert", "", "err");
+    });
+
+    document.querySelectorAll("[data-topup]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        if (!currentPhone) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/wallet/topup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              phone: currentPhone,
+              amount: Number(btn.getAttribute("data-topup"))
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Top-up failed");
+          renderWallet(data.wallet);
+          showAlert("walletAlert", "Balance topped up.", "ok");
+          setTimeout(() => showAlert("walletAlert", "", "ok"), 3000);
+        } catch (e) {
+          showAlert("walletAlert", e.message, "err");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    document.getElementById("payBtn").addEventListener("click", async function () {
+      if (!activePrompt || !currentPhone) return;
+      const btn = document.getElementById("payBtn");
+      btn.disabled = true;
+      showAlert("promptAlert", "", "ok");
+      try {
+        const res = await fetch("/api/checkout/pay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt_id: activePrompt.prompt_id,
+            phone: currentPhone,
+            provider: "M-Pesa"
+          })
+        });
+        const data = await res.json();
+        if (data.wallet) renderWallet(data.wallet);
+        if (!res.ok) {
+          showAlert("promptAlert", data.error || "Payment failed", "err");
+          return;
+        }
+        renderPrompt(data.prompt);
+      } catch (e) {
+        showAlert("promptAlert", "Network error while sending payment.", "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const savedPhone = localStorage.getItem(STORAGE_KEY);
+    if (savedPhone) {
+      document.getElementById("loginPhone").value = savedPhone;
+      doLogin(savedPhone, "", "5000").catch(() => {
+        localStorage.removeItem(STORAGE_KEY);
+      });
+    }
+  </script>
+</body>
+</html>

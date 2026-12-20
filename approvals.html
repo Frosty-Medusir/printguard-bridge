@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Print Approvals — Receipt Bridge</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f2f7;
+      --card: rgba(255, 255, 255, 0.88);
+      --line: rgba(0, 0, 0, 0.08);
+      --text: #1c1c1e;
+      --muted: #6e6e73;
+      --ok: #1a7f37;
+      --ok-bg: #eaf7ee;
+      --warn: #9a6700;
+      --warn-bg: #fff5d6;
+      --err: #c9342b;
+      --err-bg: #fdeceb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #e8eef7 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
+    .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .hdr-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill { padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
+    .pill.live { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+    a.nav { text-decoration: none; font-size: 12px; font-weight: 600; color: var(--text); background: var(--card); border: 1px solid var(--line); padding: 6px 11px; border-radius: 999px; }
+    .toast { display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+    .toast.ok { display: block; background: var(--ok-bg); color: var(--ok); }
+    .toast.err { display: block; background: var(--err-bg); color: var(--err); }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+    .count { background: #1c1c1e; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+    .empty { background: var(--card); border: 1px dashed rgba(0,0,0,0.16); border-radius: 16px; padding: 28px; text-align: center; color: var(--muted); font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; backdrop-filter: blur(16px); box-shadow: 0 8px 24px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 10px; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+    .b-pending { background: var(--warn-bg); color: var(--warn); }
+    .b-ok { background: var(--ok-bg); color: var(--ok); }
+    .b-err { background: var(--err-bg); color: var(--err); }
+    .b-muted { background: #e5e5ea; color: #3a3a3c; }
+    .amt { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .meta { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    pre.slip { margin: 0; background: #fafafa; border: 1px dashed #c7c7cc; border-radius: 10px; padding: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.4; white-space: pre-wrap; color: #111; }
+    .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-top: auto; }
+    button { font-family: inherit; border: 0; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ok { background: #1c1c1e; color: #fff; }
+    .btn-rej { background: var(--err-bg); color: var(--err); }
+    .recent-list { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .row:last-child { border-bottom: 0; }
+    .row-left { display: flex; flex-direction: column; gap: 3px; }
+    .row-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    a.link { color: #0066cc; text-decoration: none; font-size: 12px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Print Confirmation Queue</h1>
+        <div class="sub">Paid webhooks wait here until you approve them for PrintGuard &rarr; Rongta RPP02N-BU</div>
+      </div>
+      <div class="hdr-links">
+        <span id="modePill" class="pill">Connecting...</span>
+        <a class="nav" href="/pos">Pocket POS</a>
+        <a class="nav" href="http://localhost:8631/admin" target="_blank" rel="noopener">PrintGuard Admin</a>
+      </div>
+    </header>
+
+    <div id="toast" class="toast"></div>
+
+    <h2>Pending Confirmation <span id="pendingCount" class="count">0</span></h2>
+    <div id="pendingBox"><div class="empty">Checking queue...</div></div>
+
+    <h2>Recent Decisions</h2>
+    <div id="recentBox"><div class="empty">No processed webhooks yet.</div></div>
+  </div>
+
+  <script>
+    let lastHash = "";
+    let busy = false;
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function safeUrl(u) {
+      const s = String(u || "");
+      return (s.startsWith("http://") || s.startsWith("https://")) ? s : "";
+    }
+
+    function money(cur, n) {
+      return esc(cur) + " " + Number(n || 0).toLocaleString(undefined, {
+        minimumFractionDigits: 2, maximumFractionDigits: 2
+      });
+    }
+
+    function showToast(msg, ok) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast " + (ok ? "ok" : "err");
+      setTimeout(() => {
+        if (el.textContent === msg) el.className = "toast";
+      }, 5000);
+    }
+
+    function statusBadge(st) {
+      if (st === "PENDING_APPROVAL") return '<span class="badge b-pending">Awaiting Approval</span>';
+      if (st === "SENT_TO_PRINTGUARD") return '<span class="badge b-ok">Sent to PrintGuard</span>';
+      if (st === "PRINT_FAILED") return '<span class="badge b-err">Print Failed</span>';
+      if (st === "REJECTED") return '<span class="badge b-muted">Rejected</span>';
+      return '<span class="badge b-muted">' + esc(st) + "</span>";
+    }
+
+    async function loadQueue(force) {
+      if (busy && !force) return;
+      try {
+        const res = await fetch("/api/approvals", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const sig = JSON.stringify(data);
+        if (sig === lastHash && !force) return;
+        lastHash = sig;
+
+        const pending = data.pending || [];
+        const recent = data.recent || [];
+        document.getElementById("pendingCount").textContent = String(pending.length);
+        document.title = (pending.length > 0 ? "(" + pending.length + ") " : "") + "Print Approvals — Receipt Bridge";
+
+        const pill = document.getElementById("modePill");
+        if (data.auto_approve) {
+          pill.textContent = "Auto-Approve ON";
+          pill.className = "pill";
+        } else {
+          pill.textContent = data.dry_run ? "Manual Confirm (Dry-Run)" : "Manual Confirm Live";
+          pill.className = "pill live";
+        }
+
+        const pBox = document.getElementById("pendingBox");
+        if (!pending.length) {
+          pBox.innerHTML = '<div class="empty">No receipts waiting for approval. Send a paid webhook to POST /webhook/payment to queue one here.</div>';
+        } else {
+          pBox.innerHTML = '<div class="grid">' + pending.map(function (it) {
+            return '<div class="card">' +
+              '<div class="card-top">' +
+                '<div>' + statusBadge(it.status) +
+                '<div class="meta" style="margin-top:6px;"><strong>' + esc(it.provider) + '</strong> &middot; ' + esc(it.tx_id) + '<br/>Order: ' + esc(it.order_id) + ' &middot; ' + esc(it.received_at) + '</div></div>' +
+                '<div class="amt">' + money(it.currency, it.amount) + '</div>' +
+              '</div>' +
+              '<pre class="slip">' + esc(it.preview) + '</pre>' +
+              '<div class="actions">' +
+                '<button class="btn-ok" data-action="approve" data-tx="' + esc(it.tx_id) + '">Approve &amp; Print</button>' +
+                '<button class="btn-rej" data-action="reject" data-tx="' + esc(it.tx_id) + '">Reject</button>' +
+              '</div>' +
+            '</div>';
+          }).join("") + '</div>';
+        }
+
+        const rBox = document.getElementById("recentBox");
+        if (!recent.length) {
+          rBox.innerHTML = '<div class="empty">No processed webhooks yet.</div>';
+        } else {
+          rBox.innerHTML = '<div class="recent-list">' + recent.map(function (it) {
+            const vUrl = safeUrl(it.verify_url);
+            const retryBtn = it.status === "PRINT_FAILED"
+              ? '<button class="btn-ok" style="padding:6px 10px; font-size:12px;" data-action="approve" data-tx="' + esc(it.tx_id) + '">Retry Print</button>'
+              : "";
+            const verifyLink = vUrl
+              ? '<a class="link" href="' + esc(vUrl) + '" target="_blank" rel="noopener">Verify QR</a>'
+              : "";
+            return '<div class="row">' +
+              '<div class="row-left">' +
+                '<div><strong>' + esc(it.order_id) + '</strong> &middot; ' + money(it.currency, it.amount) + '</div>' +
+                '<div class="meta">' + esc(it.provider) + ' ' + esc(it.tx_id) + ' &middot; ' + esc(it.decided_at || it.received_at) + '</div>' +
+              '</div>' +
+              '<div class="row-right">' + statusBadge(it.status) + verifyLink + retryBtn + '</div>' +
+            '</div>';
+          }).join("") + '</div>';
+        }
+      } catch (e) {
+        const pill = document.getElementById("modePill");
+        pill.textContent = "Disconnected";
+        pill.className = "pill";
+      }
+    }
+
+    document.addEventListener("click", async function (ev) {
+      if (!(ev.target instanceof Element)) return;
+      const btn = ev.target.closest("button[data-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-action");
+      const txId = btn.getAttribute("data-tx");
+      if (!action || !txId) return;
+
+      busy = true;
+      btn.disabled = true;
+      const url = action === "approve" ? "/api/approvals/approve" : "/api/approvals/reject";
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tx_id: txId })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          showToast(
+            action === "approve"
+              ? "Approved " + txId + " — sent to PrintGuard (Ref: " + (data.job_id || "ok") + ")."
+              : "Rejected " + txId + " — nothing printed.",
+            true
+          );
+        } else {
+          showToast("Error for " + txId + ": " + (data.error || res.status), false);
+        }
+      } catch (e) {
+        showToast("Request failed for " + txId, false);
+      } finally {
+        busy = false;
+        await loadQueue(true);
+      }
+    });
+
+    loadQueue(true);
+    setInterval(loadQueue, 2000);
+  </script>
+</body>
+</html>
